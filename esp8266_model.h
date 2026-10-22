@@ -20,6 +20,9 @@
 #include <stdint.h>
 #include <stddef.h>
 
+/* Platform-specific includes (Winsock, termios, etc.) */
+#include "esp8266_platform.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif

@@ -1,7 +1,11 @@
 #include <ftw.h>
 #include <SDL.h>
 #include <stdio.h>
-#include <sys/signal.h>
+#ifdef _WIN32
+    #include <signal.h>
+#else
+    #include <sys/signal.h>
+#endif
 #include <unistd.h>
 
 #include "debug.h"
@@ -222,6 +226,9 @@ int main(int argc, char *argv[])
 
     printf("set sighandler\n");
     fflush(stdout);
+#ifdef _WIN32
+    /* Signal handling not available on Windows */
+#else
     struct sigaction act;
     memset(&act, 0, sizeof(act));
     act.sa_handler = sighandler;
@@ -233,6 +240,7 @@ int main(int argc, char *argv[])
     ret = sigaction(SIGUSR2, &act, NULL);
     if (ret != 0)
         perror("sigaction");
+#endif
 
 #if __EMSCRIPTEN__
     emscripten_set_main_loop(emu_loop, -1, 1);

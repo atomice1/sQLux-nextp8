@@ -176,7 +176,12 @@ void UART_TickAndReceive(int cycles)
 			UART_SetRead(uart2, 1);
 			UART_Tick(uart2);
 			char c = UART_GetDataOut(uart2);
+#ifdef __WIN32__
+			putchar(c);
+			fflush(stdout);
+#else
 			(void) write(STDOUT_FILENO, &c, 1);
+#endif
 			UART_SetRead(uart2, 0);
 			UART_Tick(uart2);
 		}

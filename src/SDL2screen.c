@@ -8,7 +8,9 @@
 #include <inttypes.h>
 #include <math.h>
 #include <SDL.h>
+#ifndef __WIN32__
 #include <SDL_image.h>
+#endif
 #include <string.h>
 #include <time.h>
 #include <sys/stat.h>
@@ -1444,12 +1446,17 @@ static void SDL2SaveScreenshot(void)
 		return;
 	}
 
-	/* Save to PNG */
+	/* Save to PNG (if SDL2_image is available) */
+#ifdef _WIN32
+	/* SDL2_image not available on Windows build yet */
+	fprintf(stderr, "Screenshot: PNG save not available on Windows\n");
+#else
 	if (IMG_SavePNG(screenshot, filename) == 0) {
 		printf("Screenshot saved: %s\n", filename);
 	} else {
 		fprintf(stderr, "Screenshot: failed to save %s: %s\n", filename, IMG_GetError());
 	}
+#endif
 
 	/* Clean up */
 	SDL_FreeSurface(screenshot);

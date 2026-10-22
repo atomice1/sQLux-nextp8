@@ -146,6 +146,15 @@ else()
   set(SQLUX_EXECUTABLE_NAME sqlux)
 endif()
 
+# Link directories for custom-built libraries (SDL2, OpenSSL) on Windows
+if(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
+  link_directories(
+    ${CMAKE_CURRENT_SOURCE_DIR}/sdl2-mingw-build/build/lib
+    ${CMAKE_CURRENT_SOURCE_DIR}/sdl2-mingw-build/build/lib64
+    ${CMAKE_CURRENT_BINARY_DIR}/SDL_gpu-MINGW/lib
+  )
+endif()
+
 add_executable(
   ${SQLUX_EXECUTABLE_NAME}
   Init.c
@@ -247,7 +256,7 @@ verilate(${SQLUX_EXECUTABLE_NAME}
     VERILATOR_ARGS --cc --no-timing -Wno-WIDTH -Wno-CASEINCOMPLETE)
 
 if(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
-  target_sources(${SQLUX_EXECUTABLE_NAME} PRIVATE sQLuxLogo.rc)
+  target_sources(${SQLUX_EXECUTABLE_NAME} PRIVATE sQLuxLogo.rc esp8266_platform_win.c)
 endif()
 if(${CMAKE_SYSTEM_NAME} MATCHES "Emscripten")
   target_sources(${SQLUX_EXECUTABLE_NAME} PRIVATE src/wasm_support.c)
@@ -276,21 +285,31 @@ if(SDL2_LIBRARIES)
     target_link_libraries(
       ${SQLUX_EXECUTABLE_NAME}
       PRIVATE
-      -Wl,-Bstatic
+      -static
       -L/usr/local/${TOOLCHAIN_PREFIX}/lib
       ${SDL2_GPU_LIB_DIRS}
       -L.
-      -lmingw32
-      -lSDL2main
-      -lSDL2
       ${SDL2_GPU_LIBRARIES}
-      -lwsock32
+      -lSDL2main
+      -lSDL2.dll
+      -lssl
+      -lcrypto
+      -lncrypt
+      -lmingw32
+      -lcrypt32
+      -lws2_32
+      -lgdi32
+      -ladvapi32
       -lwinmm
       -lsetupapi
       -limm32
       -lversion
+      -lpthread
+      -lwinpthread
       -static-libgcc
-      -static-libstdc++)
+      -static-libstdc++
+      -lssp
+    )
   else()
     target_link_libraries(${SQLUX_EXECUTABLE_NAME} PRIVATE ${SDL2_GPU_LIB_DIRS} ${SDL2_LIBRARIES}
       ${SDL2_GPU_LIBRARIES})
@@ -302,7 +321,7 @@ else()
 endif()
 
 if(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
-  target_link_libraries(${SQLUX_EXECUTABLE_NAME} PRIVATE -Wl,-Bstatic -lpthread -lssp -Wl,-Bdynamic)
+  target_link_libraries(${SQLUX_EXECUTABLE_NAME} PRIVATE -lpthread)
 endif()
 
 # Link against socket libraries for ESP8266 model
@@ -322,11 +341,13 @@ unset(SUPPORT_SHADERS CACHE)
 install(TARGETS ${SQLUX_EXECUTABLE_NAME} DESTINATION ${CMAKE_INSTALL_PREFIX}/bin/)
 
 # ESP8266 Test Tool
-add_executable(esp8266_test 
+add_executable(esp8266_test
   esp8266_test.c
   esp8266_model.c
-  esp8266_at_commands.c)
-
+  esp8266_at_commands.c
+  esp8266_platform_win.c)
 if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
   target_link_libraries(esp8266_test -lssl -lcrypto)
+elseif(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
+  target_link_libraries(esp8266_test -lssl -lcrypto -lncrypt -lcrypt32 -lws2_32 -lgdi32 -ladvapi32 -lwinmm -lpthread)
 endif()

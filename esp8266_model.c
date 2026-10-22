@@ -10,22 +10,18 @@
 #include "esp8266_model.h"
 #include "esp8266_model_internal.h"
 #include "esp8266_at_commands.h"
+#include "esp8266_platform.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
-#include <unistd.h>
 #include <stdarg.h>
-#include <sys/socket.h>
-#include <sys/types.h>
-#include <netinet/in.h>
-#include <arpa/inet.h>
-#include <netdb.h>
-#include <fcntl.h>
-#include <errno.h>
-#include <poll.h>
 #include <openssl/ssl.h>
 #include <openssl/err.h>
+#include <unistd.h>
+#include <fcntl.h>
+
+/* Platform-specific includes handled by esp8266_platform.h */
 
 /* Forward Declarations ========== */
 
@@ -323,6 +319,9 @@ ESP8266_t* ESP8266_Create(void) {
     // Initialize AT command system
     ESP8266_ATCommandsInit();
 
+    // Initialize Winsock on Windows
+    esp8266_winsock_init();
+
     return esp;
 }
 
@@ -343,6 +342,9 @@ void ESP8266_Destroy(ESP8266_t *esp) {
     if (esp->state.server_active && esp->state.server_socket >= 0) {
         close(esp->state.server_socket);
     }
+
+    // Cleanup Winsock on Windows
+    esp8266_winsock_cleanup();
 
     free(esp);
 }
@@ -647,9 +649,7 @@ const char* ESP8266_WiFiModeName(WiFi_Mode mode) {
  * Returns 0 on success, -1 on error
  */
 static int ESP8266_SetNonBlocking(int fd) {
-    int flags = fcntl(fd, F_GETFL, 0);
-    if (flags == -1) return -1;
-    return fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+    return esp8266_set_nonblocking(fd);
 }
 
 /**
@@ -687,7 +687,7 @@ int ESP8266_SocketConnect(ESP8266_t *esp, const char *remote_ip, uint16_t remote
     }
 
     // Set non-blocking
-    if (ESP8266_SetNonBlocking(sockfd) < 0) {
+    if (esp8266_set_nonblocking(sockfd) < 0) {
         close(sockfd);
         return -1;
     }
@@ -712,7 +712,11 @@ int ESP8266_SocketConnect(ESP8266_t *esp, const char *remote_ip, uint16_t remote
     // For TCP/SSL, initiate connection (non-blocking, will complete later)
     if (type == CONNECTION_TYPE_TCP || type == CONNECTION_TYPE_SSL) {
         int ret = connect(sockfd, (struct sockaddr*)&server_addr, sizeof(server_addr));
+#ifdef __WIN32__
+        if (ret < 0 && WSAGetLastError() != 10035) {
+#else
         if (ret < 0 && errno != EINPROGRESS) {
+#endif
             close(sockfd);
             return -1;
         }
@@ -874,7 +878,7 @@ static void ESP8266_CheckSocketData(ESP8266_t *esp) {
 
     // Check each socket for data
     for (int i = 0; i < nfds; i++) {
-        if (fds[i].revents & POLLIN) {
+        if (fds[i].revents & (POLLIN | POLLHUP)) {
             int link_id = fd_to_link[i];
             Connection *conn = &state->connections[link_id];
 

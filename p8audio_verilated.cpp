@@ -524,6 +524,17 @@ extern "C" int16_t p8audio_verilated_read_pcm_right(void)
 }
 
 /*==============================================================
+ * Verilator sc_time_stamp() implementation for Windows
+ *==============================================================*/
+
+#ifdef _WIN32
+/* Provide a dummy implementation for Windows */
+double sc_time_stamp() {
+    return 0.0;
+}
+#endif
+
+/*==============================================================
  * SDL audio callback (PB model driven by SDL audio demand)
  *==============================================================*/
 

@@ -10,14 +10,13 @@
 #include "esp8266_model.h"
 #include "esp8266_model_internal.h"
 #include "esp8266_at_commands.h"
+#include "esp8266_platform.h"
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
 #include <ctype.h>
 #include <stdarg.h>
-#include <netdb.h>
-#include <arpa/inet.h>
 
 /* ========== Forward Declarations from esp8266_model.c ========== */
 

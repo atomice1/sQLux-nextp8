@@ -24,7 +24,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/signal.h>
+#ifdef _WIN32
+    #include <signal.h>
+#else
+    #include <sys/signal.h>
+#endif
 #include <SDL2/SDL.h>
 #include "QL68000.h"
 #include "funcval_testbench.h"
