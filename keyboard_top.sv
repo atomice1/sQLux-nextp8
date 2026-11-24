@@ -45,24 +45,9 @@ kbd_event kbd_event_inst (
     .mclk             (mclk),
     .reset_mclk_q     (reset),
     .kbd_matrix_q     (kbd_matrix_q),
-    .kbd_matrix_q_prev (kbd_matrix_q_prev_reg),
     .kbd_push_data    (kbd_push_data),
     .kbd_push_req     (kbd_push_req)
 );
-
-// Register for previous matrix state (needed for edge detection)
-reg [255:0] kbd_matrix_q_prev_reg;
-
-always @(posedge mclk or posedge reset) begin
-    if (reset) begin
-        kbd_matrix_q_prev_reg <= 256'd0;
-    end else begin
-        // Update previous matrix after kbd_event has compared current vs previous
-        // Set bit 0 based on whether any matrix bit is active
-        kbd_matrix_q_prev_reg[0] <= (|mkeyboard_omatrix[255:1]) ? 1'b1 : 1'b0;
-        kbd_matrix_q_prev_reg[255:1] <= mkeyboard_omatrix[255:1];
-    end
-end
 
 endmodule
 
