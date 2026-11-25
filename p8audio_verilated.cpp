@@ -8,10 +8,13 @@
  *
  *   mclk      = 40 MHz
  *   clk_pcm   = 22.05 kHz  (one sample per edge)
- *   clk_pcm_16x = 352.8 kHz (16 × clk_pcm, time-multiplexes 4 voices × 2 instr)
+ *   clk_pcm_16x = 352.8 kHz (16 × clk_pcm)
+ *   pcm_8x_ce  = set on alternate clk_pcm_16x rising edges: the SFX core steps
+ *                on those (176.4 kHz, time-multiplexing 4 voices × 2 instr) and
+ *                uses the edges between them to compute the next base waveform
  *
- *   Per PCM sample: 8 clk_pcm_16x sub-slots × MCLK_PER_8X mclk ticks each,
- *   then one clk_pcm rising edge.  DMA requests are serviced inline during
+ *   Per PCM sample: 16 clk_pcm_16x cycles (8 core steps), each followed by an
+ *   mclk tick, then one clk_pcm rising edge.  DMA requests are serviced inline during
  *   each mclk tick.
  *
  * Copyright (C) 2026 Chris January
@@ -88,7 +91,7 @@ static std::deque<mmio_cmd_t> s_pb_cmd_queue;
  * Forward declarations
  *==============================================================*/
 static inline void tick_mclk(Vp8audio *model, int level);
-static inline void tick_8x(Vp8audio *model, int level);
+static inline void tick_16x(Vp8audio *model, int level);
 static inline void tick_pcm(Vp8audio *model, int level);
 static void service_dma(Vp8audio *model);
 static void drain_pb_queue_to_model(void);
@@ -160,8 +163,8 @@ static void perform_mmio_transaction(Vp8audio *model, uint8_t byte_addr, uint16_
 static void advance_one_sample_common(Vp8audio *model)
 {
     for (int slot = 0; slot < PCM_16X_PER_PCM; slot++) {
-        tick_8x(model, 1);
-        tick_8x(model, 0);
+        tick_16x(model, 1);
+        tick_16x(model, 0);
         tick_mclk(model, 1);
         if (model->dma_req) {
             for (int i=0;i<200;++i) {
@@ -252,11 +255,17 @@ static inline void tick_mclk(Vp8audio *model, int level)
         model->dma_ack = 0;
 }
 
-/* Single clk_pcm_16x half-cycle on given model */
-static inline void tick_8x(Vp8audio *model, int level)
+/* Single clk_pcm_16x half-cycle on given model. pcm_8x_ce flips after each
+ * falling edge, so it is set on every other rising edge (it is set before the
+ * first one after reset; see model_reset). */
+static inline void tick_16x(Vp8audio *model, int level)
 {
     model->clk_pcm_16x = level;
     model->eval();
+    if (!level) {
+        model->pcm_8x_ce = !model->pcm_8x_ce;
+        model->eval();
+    }
 }
 
 /* Single clk_pcm half-cycle on given model */
@@ -300,6 +309,7 @@ static void model_reset(void)
     s_rt_model->mclk       = 0;
     s_rt_model->clk_pcm    = 0;
     s_rt_model->clk_pcm_16x = 0;
+    s_rt_model->pcm_8x_ce   = 1;   /* the first clk_pcm_16x edge is a core step */
 
     s_rt_model->address  = 0;
     s_rt_model->din      = 0;
@@ -314,7 +324,9 @@ static void model_reset(void)
 
     /* Drive reset for several cycles on each domain */
     for (int i = 0; i < 12; i++) { tick_mclk(s_rt_model, 1); tick_mclk(s_rt_model, 0); }
-    for (int i = 0; i < 5;  i++) { tick_8x(s_rt_model, 1);   tick_8x(s_rt_model, 0);   }
+    /* At least 8 core steps (16 clk_pcm_16x cycles): the core clears its
+     * per-context state RAM one context per step during reset */
+    for (int i = 0; i < 20; i++) { tick_16x(s_rt_model, 1);   tick_16x(s_rt_model, 0);   }
     for (int i = 0; i < 3;  i++) { tick_pcm(s_rt_model, 1);  tick_pcm(s_rt_model, 0);  }
 
     s_rt_model->resetn_sys    = 1;
@@ -334,6 +346,7 @@ static void model_reset(void)
         s_pb_model->mclk       = 0;
         s_pb_model->clk_pcm    = 0;
         s_pb_model->clk_pcm_16x = 0;
+        s_pb_model->pcm_8x_ce   = 1;   /* the first clk_pcm_16x edge is a core step */
 
         s_pb_model->address  = 0;
         s_pb_model->din      = 0;
@@ -347,7 +360,7 @@ static void model_reset(void)
         s_pb_model->eval();
 
         for (int i = 0; i < 12; i++) { tick_mclk(s_pb_model, 1); tick_mclk(s_pb_model, 0); }
-        for (int i = 0; i < 5;  i++) { tick_8x(s_pb_model, 1);   tick_8x(s_pb_model, 0);   }
+        for (int i = 0; i < 20; i++) { tick_16x(s_pb_model, 1);   tick_16x(s_pb_model, 0);   }
         for (int i = 0; i < 3;  i++) { tick_pcm(s_pb_model, 1);  tick_pcm(s_pb_model, 0);  }
 
         s_pb_model->resetn_sys    = 1;
