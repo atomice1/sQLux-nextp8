@@ -6,7 +6,7 @@
  *
  * Clock scheduling (all driven in the SDL audio callback thread):
  *
- *   mclk      = 40 MHz
+ *   mclk      = 39.394 MHz
  *   clk_pcm   = 22.05 kHz  (one sample per edge)
  *   clk_pcm_16x = 352.8 kHz (16 × clk_pcm)
  *   pcm_8x_ce  = set on alternate clk_pcm_16x rising edges: the SFX core steps
