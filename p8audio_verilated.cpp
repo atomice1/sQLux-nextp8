@@ -8,9 +8,9 @@
  *
  *   mclk      = 40 MHz
  *   clk_pcm   = 22.05 kHz  (one sample per edge)
- *   clk_pcm_8x = 176.4 kHz (8 × clk_pcm, time-multiplexes 4 voices × 2 instr)
+ *   clk_pcm_16x = 352.8 kHz (16 × clk_pcm, time-multiplexes 4 voices × 2 instr)
  *
- *   Per PCM sample: 8 clk_pcm_8x sub-slots × MCLK_PER_8X mclk ticks each,
+ *   Per PCM sample: 8 clk_pcm_16x sub-slots × MCLK_PER_8X mclk ticks each,
  *   then one clk_pcm rising edge.  DMA requests are serviced inline during
  *   each mclk tick.
  *
@@ -43,7 +43,7 @@ static pthread_mutex_t s_pb_cmd_mutex = PTHREAD_MUTEX_INITIALIZER;
 /*==============================================================
  * Clock ratios
  *==============================================================*/
-static const int PCM_8X_PER_PCM   = 8;
+static const int PCM_16X_PER_PCM   = 16;  /* clk_pcm_16x is 16× clk_pcm */
 
 /* PCM output width — must match p8audio.sv parameter PCM_WID */
 #define PCM_WID 12
@@ -159,7 +159,7 @@ static void perform_mmio_transaction(Vp8audio *model, uint8_t byte_addr, uint16_
 /* Advance model by exactly one PCM sample (common implementation) */
 static void advance_one_sample_common(Vp8audio *model)
 {
-    for (int slot = 0; slot < PCM_8X_PER_PCM; slot++) {
+    for (int slot = 0; slot < PCM_16X_PER_PCM; slot++) {
         tick_8x(model, 1);
         tick_8x(model, 0);
         tick_mclk(model, 1);
@@ -252,10 +252,10 @@ static inline void tick_mclk(Vp8audio *model, int level)
         model->dma_ack = 0;
 }
 
-/* Single clk_pcm_8x half-cycle on given model */
+/* Single clk_pcm_16x half-cycle on given model */
 static inline void tick_8x(Vp8audio *model, int level)
 {
-    model->clk_pcm_8x = level;
+    model->clk_pcm_16x = level;
     model->eval();
 }
 
@@ -299,7 +299,7 @@ static void model_reset(void)
 
     s_rt_model->mclk       = 0;
     s_rt_model->clk_pcm    = 0;
-    s_rt_model->clk_pcm_8x = 0;
+    s_rt_model->clk_pcm_16x = 0;
 
     s_rt_model->address  = 0;
     s_rt_model->din      = 0;
@@ -333,7 +333,7 @@ static void model_reset(void)
 
         s_pb_model->mclk       = 0;
         s_pb_model->clk_pcm    = 0;
-        s_pb_model->clk_pcm_8x = 0;
+        s_pb_model->clk_pcm_16x = 0;
 
         s_pb_model->address  = 0;
         s_pb_model->din      = 0;
