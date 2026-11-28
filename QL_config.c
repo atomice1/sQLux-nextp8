@@ -442,7 +442,10 @@ void WriteConfigPage(void)
 	memset(configData, 0, sizeof(struct _config_data));
 	strcpy(&configData->core_path, "/MACHINES/NEXTP8");
 
-	configData->exit_action = emulatorOptionInt("exit_action");
+	/* The exit_action option is 0 (restart) or 1 (shutdown); the BSP
+	   only shuts down for the _EXIT_ACTION_SHUTDOWN sentinel. */
+	configData->exit_action = emulatorOptionInt("exit_action") == 1 ?
+		_EXIT_ACTION_SHUTDOWN : 0;
 
 	const char *app_args = emulatorOptionString("app_args");
 	if (app_args && strlen(app_args) > 0) {
