@@ -557,6 +557,15 @@ void ExceptionProcessing()
       nInst2=nInst;
       nInst=0;
     }
+  else if(exception==0 && !doTrace)
+    {
+      /* Nothing left to process.  extraFlag can be set without an exception,
+         trace or interrupt (e.g. a write to _VBLANK_INTR_CTRL clears a
+         pending interrupt); leaving it set would make ExecuteLoop re-enter
+         itself for ever with the stale nInst2 and never return to
+         ExecuteChunk, so QLRun would never see QLdone. */
+      extraFlag=false;
+    }
 
 }
 
